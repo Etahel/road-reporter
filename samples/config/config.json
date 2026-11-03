@@ -1,0 +1,84 @@
+{
+  "places": [
+    {
+      "street": "ul. Złota",
+      "number": "44",
+      "apartment": "12",
+      "postal_code": "00-120",
+      "city": "Warszawa"
+    },
+    {
+      "street": "ul. Wolska",
+      "number": "120",
+      "apartment": "",
+      "postal_code": "01-258",
+      "city": "Warszawa"
+    },
+    {
+      "street": "al. Jerozolimskie",
+      "number": "181",
+      "apartment": "",
+      "postal_code": "02-222",
+      "city": "Warszawa"
+    },
+    {
+      "street": "ul. Kościuszki",
+      "number": "15",
+      "apartment": "",
+      "postal_code": "05-500",
+      "city": "Piaseczno"
+    },
+    {
+      "street": "ul. Bohaterów Warszawy",
+      "number": "4",
+      "apartment": "",
+      "postal_code": "05-800",
+      "city": "Pruszków"
+    },
+    {
+      "street": "ul. Przemysłowa",
+      "number": "8",
+      "apartment": "",
+      "postal_code": "05-092",
+      "city": "Łomianki"
+    },
+    {
+      "street": "ul. Piotrkowska",
+      "number": "210",
+      "apartment": "",
+      "postal_code": "90-361",
+      "city": "Łódź"
+    },
+    {
+      "street": "ul. Zamkowa",
+      "number": "1",
+      "apartment": "",
+      "postal_code": "26-600",
+      "city": "Radom"
+    },
+    {
+      "street": "ul. Świętokrzyska",
+      "number": "12",
+      "apartment": "",
+      "postal_code": "00-916",
+      "city": "Warszawa"
+    },
+    {
+      "street": "ul. Marszałkowska",
+      "number": "142",
+      "apartment": "",
+      "postal_code": "00-061",
+      "city": "Warszawa"
+    }
+  ],
+  "purpose": [
+    "Serwis urządzeń u klienta",
+    "Montaż instalacji",
+    "Spotkanie z klientem",
+    "Odbiór części",
+    "Dostawa materiałów",
+    "Przegląd okresowy",
+    "Złożenie dokumentów",
+    "Sprawy bankowe"
+  ]
+}

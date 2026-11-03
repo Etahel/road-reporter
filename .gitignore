@@ -1,0 +1,15 @@
+# Python / virtual environment
+.road-reporter-venv/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Personal data: real trips, addresses, profile (name, NIP, plates) and app state.
+# Fictional examples live in samples/ and are copied here on the first start.
+/config/
+/data/
+
+# Generated files
+*.pdf
+*.tmp

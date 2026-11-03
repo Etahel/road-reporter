@@ -1,0 +1,3 @@
+-r requirements.txt
+# Optional, for tests: reads text back from generated PDFs (without it those checks are skipped)
+pymupdf

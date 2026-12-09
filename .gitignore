@@ -13,3 +13,6 @@ __pycache__/
 # Generated files
 *.pdf
 *.tmp
+
+# Build output (packaging/build.py): PyInstaller program and the installer
+/build/

@@ -1,10 +1,11 @@
 import json, shutil, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-import RoadReporter as R
-import RoadReporterGUI as G
+import ewidencja_core as R
+import ewidencja_gui as G
+import fixtures
 G.PROFILE_FILE = G.Path(__file__).parent / '_test_profile.json'
-import RoadReporter as _R; _R.PROFILE_FILE = G.PROFILE_FILE
+import ewidencja_core as _R; _R.PROFILE_FILE = G.PROFILE_FILE
 
 s = Path(sys.argv[2]) / "tables"
 shutil.rmtree(s, ignore_errors=True); s.mkdir()
@@ -16,7 +17,8 @@ def check(cond, msg):
 # Isolate from the real project: default table + state file in scratch
 G.STATE_FILE = s / "state.json"
 default = s / "default.json"
-R.DATA_FILE = G.DATA_FILE = default.resolve()  # created with sample data when missing
+R.DATA_FILE = G.DATA_FILE = default.resolve()
+R.save_table(fixtures.sample_table(), default)  # a default log with the 3 example trips
 errors, infos = [], []
 G.messagebox.showerror = lambda *a, **k: errors.append(a)
 G.messagebox.showinfo = lambda *a, **k: infos.append(a)
@@ -27,7 +29,7 @@ saved = lambda p: json.loads(Path(p).read_text(encoding="utf-8"))["rows"]
 
 # 1. First start: no state -> default table created & opened
 app = G.RoadReporterApp()
-check(app.data_file == default.resolve() and len(app.rows) == 3, "first start opens default table (sample data)")
+check(app.data_file == default.resolve() and len(app.rows) == 3, "first start (no state) opens the default table")
 check(app.title() == "Ewidencja przebiegu pojazdu – default.json" and str(default.resolve()) in app.status.cget("text"), "title + status show current table")
 
 # 2. New table
@@ -68,13 +70,15 @@ app.open_table_dialog()
 check(errors and app.data_file == before, "broken file: error shown, current table kept")
 errors.clear()
 
-# 7. PDF export suggests table name
+# 7. PDF export suggests a Polish file name from the title as it is when the button is clicked
 app.open_table(s / "north.json")
 app.fields["start_odometer"] = "100"
-answers["save"] = str(s / "north_ewidencja.pdf")
+app.field_vars["title"].set("Ewidencja – Północ: grudzień 2026")  # typed just before clicking
+answers["save"] = str(s / "north.pdf")
 G.messagebox.showinfo = lambda *a, **k: None
 app.export_pdf()
-check(answers["save_kw"]["initialfile"] == "north_ewidencja.pdf" and (s / "north_ewidencja.pdf").stat().st_size > 1000, "PDF export suggests <table>_report.pdf and writes it")
+check(answers["save_kw"]["initialfile"] == "Ewidencja – Północ- grudzień 2026.pdf" and (s / "north.pdf").stat().st_size > 1000,
+      f"PDF export suggests the current title as file name ({answers['save_kw']['initialfile']}) and writes it")
 app.destroy()
 
 # 8. Restart reopens last table

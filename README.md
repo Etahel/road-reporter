@@ -1,4 +1,4 @@
-# Road Reporter – ewidencja przebiegu pojazdu
+# Ewidencja przebiegu pojazdu
 
 A small desktop app (Python + Tkinter) for keeping a Polish vehicle mileage log
 (*ewidencja przebiegu pojazdu*) and exporting it to PDF for tax purposes.
@@ -28,25 +28,30 @@ python -m venv .road-reporter-venv
 
 ## Running
 
+Double-click `ewidencja.pyw`, or from a terminal:
+
 ```
-.road-reporter-venv\Scripts\python.exe RoadReporterGUI.py
+.road-reporter-venv\Scripts\pythonw.exe ewidencja.pyw
 ```
 
 On the first start the fictional example data from `samples/` is copied into `config/` and
 `data/`, so you can try everything right away. Then replace it with your own details in
 *Ustawienia > Profil…* and *Ustawienia > Adresy…*, and start a real log with *Plik > Nowa ewidencja…*.
 
-Command-line PDF export: `python RoadReporter.py data\road_data.json -o ewidencja.pdf`
+Command-line PDF export: `python ewidencja_core.py data\road_data.json -o ewidencja.pdf`
 
 ## Files
 
 | Path | Contents |
 |---|---|
-| `RoadReporterGUI.py` | the application window |
-| `RoadReporter.py` | data model, file handling, PDF generation, command-line export |
+| `ewidencja.pyw` | start the app (double-click; no console window) |
+| `ewidencja_gui.py` | the application window |
+| `ewidencja_core.py` | data model, file handling, PDF generation, command-line export |
 | `Dialogs.py` | dialogs: address form, list manager, … |
 | `SearchableSelect.py` | searchable dropdown for long lists |
 | `samples/` | fictional example config and logs (copied on first start) |
+| `assets/` | app icon |
+| `packaging/` | building the Windows program and installer |
 | `config/` | your lists (`config.json`), profile (`profile.json`), app state – **not in git** |
 | `data/` | your logs – **not in git** |
 | `tests/` | test suite |
@@ -64,6 +69,28 @@ plates, addresses, trips).
 GUI tests open windows for a moment – don't click while they run. Optional:
 `pip install -r requirements-dev.txt` (PyMuPDF) enables the checks that read text back from
 generated PDFs; without it they are skipped.
+
+## Windows program and installer (for users without Python)
+
+```
+.road-reporter-venv\Scripts\python.exe -m pip install -r requirements-dev.txt   # PyInstaller (once)
+winget install JRSoftware.InnoSetup                                             # Inno Setup 6 (once)
+.road-reporter-venv\Scripts\python.exe packaging\build.py
+```
+
+This builds `build\dist\Ewidencja\Ewidencja.exe` (Python and all libraries included), checks that
+the built program can create a PDF, and produces **`build\installer\Ewidencja-instalator-<version>.exe`**
+– the single file to hand over.
+
+For the recipient: double-click the installer, *Dalej*, *Zakończ*. It needs no administrator rights,
+adds a Start menu and desktop shortcut and a normal uninstall entry in Windows Settings.
+
+- The installed program keeps its data in **Documents\Ewidencja przebiegu** (`config\`, `data\`),
+  shown in *Pomoc > O programie…* and opened by *Plik > Pokaż folder z danymi*. Back up that folder.
+- Uninstalling or updating never touches that folder.
+- **Updates:** raise `APP_VERSION` in `ewidencja_core.py`, run `packaging\build.py` again and send the
+  new installer; installing it over the old version keeps all data.
+- Running from the source code (`ewidencja.pyw`) still uses `config\` and `data\` in the project folder.
 
 ## Note
 

@@ -1,23 +1,28 @@
-"""Road Reporter GUI - keep vehicle mileage logs (one table per car/period) and export them to PDF.
+"""Ewidencja – application window: keep vehicle mileage logs (one file per period) and export them to PDF.
 
-The interface is in Polish. Requires Tkinter (on Ubuntu: sudo apt install python3-tk).
+Start the app with ewidencja.pyw. The interface is in Polish.
+Requires Tkinter (on Ubuntu: sudo apt install python3-tk).
 """
 
 import json
+import os
 import re
+import sys
 import tkinter as tk
 from datetime import date
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from RoadReporter import (CONFIG_DIR, CONFIG_FILE, CONFIG_KEY, DATA_DIR, DATA_FILE, DEFAULT_CONFIG, DROPDOWN_FIELDS,
+from ewidencja_core import (APP_NAME, APP_VERSION, BASE_DIR, USER_DIR,
+                          CONFIG_DIR, CONFIG_FILE, CONFIG_KEY, DATA_DIR, DATA_FILE, DEFAULT_CONFIG, DROPDOWN_FIELDS,
                           PROFILE_FIELDS, PROFILE_FILE, ROW_FIELDS, TABLE_FIELDS, field_choices,
                           fmt_km_pl as fmt_km,  # Polish decimal comma everywhere in the UI
                           generate_report, install_samples, load_config, load_profile, load_table,
                           missing_profile_fields,
-                          odometer_readings, parse_date, parse_km, place_text, plural, save_config, save_data,
+                          odometer_readings, parse_date, parse_km, pdf_file_name, place_text, plural, save_config,
+                          save_data,
                           save_profile, save_table, start_odometer)
-from RoadReporter import new_table as make_table
+from ewidencja_core import new_table as make_table
 from Dialogs import ListManagerDialog, ModalDialog, PlaceDialog, TextValueDialog
 from SearchableSelect import SearchableSelect
 
@@ -34,7 +39,7 @@ ODOMETER_COLUMNS = [
 ]
 NUMERIC_COLUMNS = {"no", "length_km", "odo_start", "odo_end"}
 # Fields that are never dropdowns, even if listed in config.json.
-NO_DROPDOWN = {"notes", "start_odometer", "length_km", "date", "period_from", "period_to"}
+NO_DROPDOWN = {"start_odometer", "length_km", "date", "period_from", "period_to"}
 # Allowed while typing a kilometre value: digits, optional spaces, one decimal separator.
 KM_TYPING = re.compile(r"[\d ]*([.,]\d*)?")
 DATE_HINT = "RRRR-MM-DD lub DD.MM.RRRR"
@@ -323,16 +328,6 @@ class RoadReporterApp(tk.Tk):
         ttk.Button(profile_row, text="Edytuj profil…", command=self.edit_profile).pack(side="right")
         self.update_profile_label()
 
-        ttk.Label(box, text=labels["notes"] + ":").grid(row=3, column=0, sticky="nw", pady=2)
-        notes_frame = ttk.Frame(box)
-        notes_frame.grid(row=3, column=1, columnspan=5, sticky="ew", pady=2)
-        self.notes = tk.Text(notes_frame, height=2, wrap="word", undo=True, font="TkDefaultFont")
-        notes_scroll = ttk.Scrollbar(notes_frame, orient="vertical", command=self.notes.yview)
-        self.notes.configure(yscrollcommand=notes_scroll.set)
-        self.notes.pack(side="left", fill="both", expand=True)
-        notes_scroll.pack(side="right", fill="y")
-        self.notes.bind("<<Modified>>", self.on_notes_modified)
-
     def update_profile_label(self):
         p = self.profile
         parts = [p.get("driver"), p.get("company") and f"{p['company']} (NIP {p.get('nip') or '?'})",
@@ -400,12 +395,6 @@ class RoadReporterApp(tk.Tk):
                     w.set_enabled(enabled)
                 else:
                     w.configure(state="normal" if enabled else "disabled")
-            self.notes.configure(state="normal")
-            self.notes.delete("1.0", "end")
-            self.notes.insert("1.0", self.fields.get("notes", ""))
-            self.notes.edit_reset()  # undo history belongs to the previous table
-            self.notes.edit_modified(False)
-            self.notes.configure(state="normal" if enabled else "disabled")
         finally:
             self._loading_fields = False
 
@@ -416,15 +405,6 @@ class RoadReporterApp(tk.Tk):
         self.schedule_save()
         if key == "start_odometer":
             self.refresh()  # all odometer readings depend on it
-
-    def on_notes_modified(self, event=None):
-        if not self.notes.edit_modified():
-            return
-        self.notes.edit_modified(False)  # re-arm the <<Modified>> event
-        if self._loading_fields:
-            return
-        self.fields["notes"] = self.notes.get("1.0", "end-1c")
-        self.schedule_save()
 
     def schedule_save(self):
         # Typing fires on every key; write the file once things go quiet for a moment.
@@ -446,6 +426,7 @@ class RoadReporterApp(tk.Tk):
         file_menu.add_cascade(label="Ostatnio otwierane", menu=self.recent_menu)
         file_menu.add_separator()
         file_menu.add_command(label="Generuj PDF…", accelerator="Ctrl+P", command=self.export_pdf)
+        file_menu.add_command(label="Pokaż folder z danymi", command=self.show_data_folder)
         file_menu.add_separator()
         file_menu.add_command(label="Zakończ", command=self.close)
         menubar.add_cascade(label="Plik", menu=file_menu)
@@ -455,8 +436,26 @@ class RoadReporterApp(tk.Tk):
         settings_menu.add_command(label="Adresy…", command=lambda: self.manage_list("places"))
         settings_menu.add_command(label="Cele wyjazdu…", command=lambda: self.manage_list("purpose"))
         menubar.add_cascade(label="Ustawienia", menu=settings_menu)
+        help_menu = tk.Menu(menubar, tearoff=False)
+        help_menu.add_command(label="O programie…", command=self.about)
+        menubar.add_cascade(label="Pomoc", menu=help_menu)
         self.config(menu=menubar)
         self.update_recent_menu()
+
+    def show_data_folder(self):
+        """Open the folder with the user's logs and settings in Explorer (e.g. to make a backup)."""
+        USER_DIR.mkdir(parents=True, exist_ok=True)
+        try:
+            os.startfile(USER_DIR)  # Windows
+        except (AttributeError, OSError):
+            messagebox.showinfo("Folder z danymi", str(USER_DIR))
+
+    def about(self):
+        messagebox.showinfo(
+            "O programie",
+            f"{APP_NAME}\nWersja {APP_VERSION}\n\n"
+            f"Twoje dane (ewidencje, adresy, profil) są zapisane w folderze:\n{USER_DIR}\n\n"
+            "Aby zrobić kopię zapasową, skopiuj cały ten folder (Plik > Pokaż folder z danymi).")
 
         # Shortcuts work in the main window (not inside the row dialog).
         self.bind("<Control-n>", lambda e: self.new_table())
@@ -705,8 +704,8 @@ class RoadReporterApp(tk.Tk):
                 "Wygenerować mimo to?\n\n(Uzupełnisz je w Ustawienia > Profil…)"):
             return
         path = filedialog.asksaveasfilename(
-            parent=self, title="Zapisz PDF", defaultextension=".pdf",
-            initialfile=f"{self.data_file.stem}_ewidencja.pdf", filetypes=[("Pliki PDF", "*.pdf")])
+            parent=self, title="Zapisz PDF", defaultextension=".pdf", initialdir=str(USER_DIR),
+            initialfile=pdf_file_name(self.fields, self.rows), filetypes=[("Pliki PDF", "*.pdf")])
         if not path:
             return
         try:
@@ -716,6 +715,29 @@ class RoadReporterApp(tk.Tk):
             messagebox.showerror("Błąd generowania PDF", str(e))
 
 
+def selftest_pdf(out):
+    """Hidden check for the built exe: write the default log as a PDF to `out`, without a window.
+    Exit code 0 = OK. Usage: Ewidencja.exe --selftest-pdf C:\\temp\\test.pdf"""
+    try:
+        table = load_table(DATA_FILE)
+        generate_report(out, table["rows"], table["fields"], load_profile(PROFILE_FILE))
+        return 0
+    except Exception as e:  # noqa: BLE001 - report anything; this is a diagnostic
+        Path(out).with_suffix(".error.txt").write_text(f"{type(e).__name__}: {e}", encoding="utf-8")
+        return 1
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    install_samples()  # first start: begin with the example data from samples/
+    if len(argv) == 2 and argv[0] == "--selftest-pdf":
+        sys.exit(selftest_pdf(argv[1]))
+    app = RoadReporterApp()
+    icon = BASE_DIR / "assets" / "ewidencja.ico"
+    if icon.exists() and os.name == "nt":
+        app.iconbitmap(default=str(icon))  # also used by the dialogs
+    app.mainloop()
+
+
 if __name__ == "__main__":
-    install_samples()  # fresh clone: start with the example data from samples/
-    RoadReporterApp().mainloop()
+    main()

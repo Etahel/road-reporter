@@ -1,8 +1,9 @@
 import json, shutil, sys, time, traceback
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-import RoadReporter as R
-import RoadReporterGUI as G
+import ewidencja_core as R
+import ewidencja_gui as G
+import fixtures
 import pdftext
 
 s = Path(sys.argv[2]) / "profile"
@@ -33,12 +34,12 @@ except ValueError: check(True, "non-object profile rejected")
 # 2. PDF uses the profile
 full = {"driver": "Jan Kowalski", "company": "JK Usługi Transportowe", "nip": "5260001234", "registration": "WE 7777A", "vehicle": "Toyota Corolla"}
 R.save_profile(full, prof)
-rows = [dict(r) for r in R.SAMPLE_TRIPS]
+rows = [dict(r) for r in fixtures.SAMPLE_TRIPS]
 rows[2]["driver"] = "Zastępca Żółkiewski"  # a trip from an older file with its own driver
-R.generate_report(str(s / "p.pdf"), rows, dict(R.SAMPLE_FIELDS))  # profile loaded from PROFILE_FILE
+R.generate_report(str(s / "p.pdf"), rows, dict(fixtures.SAMPLE_FIELDS))  # profile loaded from PROFILE_FILE
 if pdftext.AVAILABLE:
     t = pdf_text(s / "p.pdf").replace("\n", " ")  # cells wrap long names onto two lines
-    for needle in ["JK Usługi Transportowe", "5260001234", "WE 7777A", "Toyota Corolla", "Ewidencja przebiegu pojazdu – WE 7777A"]:
+    for needle in ["JK Usługi Transportowe", "5260001234", "WE 7777A", "Toyota Corolla", "Nr rej. WE 7777A · Strona 1 z 1"]:
         check(needle in t, f"PDF shows profile value {needle!r}")
     check(t.count("Jan Kowalski") == 2 and "Zastępca Żółkiewski" in t, "driver column: profile name, but a trip's own stored driver wins")
 else:
@@ -49,7 +50,7 @@ G.STATE_FILE = s / "state.json"
 R.DATA_FILE = G.DATA_FILE = (s / "default.json").resolve()
 G.load_config = lambda: {}
 tbl = s / "t.json"
-R.save_table({"fields": {"start_odometer": "100"}, "rows": [dict(r) for r in R.SAMPLE_TRIPS]}, tbl)
+R.save_table({"fields": {"start_odometer": "100"}, "rows": [dict(r) for r in fixtures.SAMPLE_TRIPS]}, tbl)
 G.save_state({"last_file": str(tbl)})
 R.save_profile({"driver": "Jan Kowalski", "company": "", "nip": "", "registration": "WE 7777A", "vehicle": ""}, prof)
 errors, asked = [], []

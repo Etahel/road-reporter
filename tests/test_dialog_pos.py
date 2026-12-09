@@ -2,9 +2,9 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-import RoadReporterGUI as G
+import ewidencja_gui as G
 G.PROFILE_FILE = G.Path(__file__).parent / '_test_profile.json'
-import RoadReporter as _R; _R.PROFILE_FILE = G.PROFILE_FILE
+import ewidencja_core as _R; _R.PROFILE_FILE = G.PROFILE_FILE
 G.load_table = lambda *a, **k: G.make_table()
 G.save_table = lambda *a, **k: None
 G.save_data = lambda *a, **k: None

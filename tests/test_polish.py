@@ -2,11 +2,12 @@ import json, shutil, sys, time, traceback
 from datetime import date
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-import RoadReporter as R
-import RoadReporterGUI as G
+import ewidencja_core as R
+import ewidencja_gui as G
+import fixtures
 import pdftext
 G.PROFILE_FILE = G.Path(__file__).parent / '_test_profile.json'
-import RoadReporter as _R; _R.PROFILE_FILE = G.PROFILE_FILE
+import ewidencja_core as _R; _R.PROFILE_FILE = G.PROFILE_FILE
 
 s = Path(sys.argv[2]) / "polish"
 shutil.rmtree(s, ignore_errors=True); s.mkdir()
@@ -24,13 +25,13 @@ for bad in ["2026-13-01", "31.02.2026", "yesterday", "2026/11/03"]:
 check(R.fmt_date_pl("2026-11-03") == "03.11.2026" and R.fmt_date_pl("") == "" and R.fmt_date_pl("junk") == "junk", "fmt_date_pl")
 check(R.fmt_km_pl(45272.5) == "45272,5" and R.fmt_km_pl(45230) == "45230", "fmt_km_pl uses decimal comma")
 
-# 2. Default sample table has the new structure
+# 2. A fresh default log is empty, with all table fields present
 real = R.DATA_FILE
 R.DATA_FILE = (s / "default.json").resolve()
 t = R.load_table(s / "default.json")
 R.DATA_FILE = real
-check(len(t["rows"]) == 3 and set(dict(R.ROW_FIELDS)) <= set(t["rows"][0]) and t["fields"]["period_from"] == "2026-11-01",
-      "sample table: trips with all row fields, table fields filled")
+check(t["rows"] == [] and set(t["fields"]) == set(dict(R.TABLE_FIELDS)) and not any(t["fields"].values()),
+      "fresh default log: no trips, all table fields present and empty")
 
 # 3. Old road rows still load (new fields default to empty, old keys kept)
 old = s / "old.json"
@@ -39,7 +40,7 @@ r = R.load_table(old)["rows"][0]
 check(r["date"] == "" and "driver" not in r and r["name"] == "Main St", "old rows load: new fields empty, old keys kept")
 
 # 4. PDF validation
-rows = [dict(x) for x in R.SAMPLE_TRIPS]
+rows = [dict(x) for x in fixtures.SAMPLE_TRIPS]
 for fields, msg in [({"start_odometer": "1", "period_from": "zly"}, "invalid period date"),
                     ({"start_odometer": "1", "period_from": "2026-12-01", "period_to": "2026-11-01"}, "period from after to")]:
     try: R.generate_report(str(s / "x.pdf"), rows, fields); check(False, f"PDF refused: {msg}")
@@ -48,13 +49,14 @@ for fields, msg in [({"start_odometer": "1", "period_from": "zly"}, "invalid per
 # 5. PDF content: Polish text extracted from the real PDF
 PROFILE = {"driver": "Anna Wiśniewska", "company": "Przykładowa Firma Sp. z o.o.", "nip": "1234567890", "registration": "WX 12345", "vehicle": "Škoda Octavia"}
 pdf = s / "pl.pdf"
-R.generate_report(str(pdf), rows, dict(R.SAMPLE_FIELDS, notes="Zażółć gęślą jaźń"), PROFILE)
+R.generate_report(str(pdf), rows, dict(fixtures.SAMPLE_FIELDS, title="Zażółć gęślą jaźń"), PROFILE)
 if pdftext.AVAILABLE:
     text = pdftext.first_page(pdf).replace("\n", " ")  # narrow cells wrap names
-    for needle in ["Ewidencja przebiegu pojazdu", "Numer rejestracyjny pojazdu", "WX 12345", "Okres prowadzenia ewidencji",
+    for needle in ["Numer rejestracyjny pojazdu", "WX 12345", "Okres prowadzenia ewidencji",
                    "01.11.2026 – 30.11.2026", "Stan licznika na koniec okresu", "45522,5 km", "Liczba km przejechanych w okresie",
                    "292,5 km", "Zażółć gęślą jaźń", "ul. Piotrkowska 10, 90-001 Łódź", "Anna Wiśniewska", "Podpis podatnika", "Razem", "Lp."]:
         check(needle in text, f"PDF text contains {needle!r}")
+    check("Uwagi" not in text, "no 'Uwagi' in the PDF header")
     fonts = pdftext.fonts(pdf)
     check(fonts and not any("Helvetica" in f for f in fonts), f"only the embedded TrueType font is used, no Helvetica: {fonts}")
 else:

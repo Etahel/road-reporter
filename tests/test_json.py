@@ -1,10 +1,11 @@
 import json, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-import RoadReporter as R
-import RoadReporterGUI as G
+import ewidencja_core as R
+import ewidencja_gui as G
+import fixtures
 G.PROFILE_FILE = G.Path(__file__).parent / '_test_profile.json'
-import RoadReporter as _R; _R.PROFILE_FILE = G.PROFILE_FILE
+import ewidencja_core as _R; _R.PROFILE_FILE = G.PROFILE_FILE
 
 s = Path(sys.argv[2])
 tmp = s / "test_road_data.json"
@@ -22,9 +23,11 @@ G.DATA_FILE = s / "no_default.json"
 # 1. Default table is created when missing; other missing tables are NOT
 real_default = R.DATA_FILE
 R.DATA_FILE = tmp.resolve()
-rows = R.load_table(tmp)["rows"]
+created = R.load_table(tmp)
 R.DATA_FILE = real_default
-check(tmp.exists() and len(rows) == 3, "missing default table is created with 3 sample trips")
+check(tmp.exists() and created["rows"] == [] and not any(created["fields"].values()),
+      "missing default table is created EMPTY (no sample data in a fresh install)")
+R.save_table(fixtures.sample_table(), tmp)  # the rest of this test works on the 3 example trips
 try:
     R.load_table(s / "does_not_exist.json"); check(False, "missing non-default table raises")
 except FileNotFoundError:

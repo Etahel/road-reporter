@@ -1,3 +1,5 @@
 -r requirements.txt
 # Optional, for tests: reads text back from generated PDFs (without it those checks are skipped)
 pymupdf
+# Building the Windows program (packaging/build.py); the installer also needs Inno Setup 6
+pyinstaller

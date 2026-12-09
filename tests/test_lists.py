@@ -1,8 +1,8 @@
 import json, shutil, sys, time, traceback
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-import RoadReporter as R
-import RoadReporterGUI as G
+import ewidencja_core as R
+import ewidencja_gui as G
 import Dialogs as D
 
 s = Path(sys.argv[2]) / "lists"
@@ -15,15 +15,15 @@ read = lambda p: json.loads(Path(p).read_text(encoding="utf-8"))
 
 # 1. Address text & config handling
 P1 = {"name": "Biuro", "street": "ul. Złota", "number": "1", "apartment": "2", "postal_code": "00-120", "city": "Warszawa"}
-check(R.place_text(P1) == "ul. Złota 1/2, 00-120 Warszawa", f"place_text full (old 'name' key ignored): {R.place_text(P1)}")
+check(R.place_text(P1) == "Biuro, ul. Złota 1/2, 00-120 Warszawa", f"place_text full, name first: {R.place_text(P1)}")
 check(R.place_text({"city": "Nowa Wieś", "number": "12"}) == "12, Nowa Wieś", "place_text village without street")
-check(R.place_text({"name": "Klient X", "city": ""}) == "" and R.place_text("stary tekst") == "stary tekst", "name is not part of the address / legacy string passes through")
+check(R.place_text({"name": "Klient X", "city": ""}) == "Klient X" and R.place_text("stary tekst") == "stary tekst", "name only / legacy string passes through")
 cfg = s / "config.json"
 cfg.write_text(json.dumps({"places": [P1, "Stary adres 5", {"city": "Łódź", "number": 7}], "purpose": ["A"]}), encoding="utf-8")
 c = R.load_config(cfg)
 check(c["places"][2] == {"city": "Łódź", "number": "7"} and c["places"][1] == "Stary adres 5", "load_config keeps address dicts (values as text) and legacy strings")
 fc = R.field_choices(c)
-check(fc["route_from"] == fc["route_to"] == ["ul. Złota 1/2, 00-120 Warszawa", "Stary adres 5", "7, Łódź"], f"field_choices shows address texts: {fc['route_from']}")
+check(fc["route_from"] == fc["route_to"] == ["Biuro, ul. Złota 1/2, 00-120 Warszawa", "Stary adres 5", "7, Łódź"], f"field_choices shows address texts: {fc['route_from']}")
 words = ["Żyrardów", "Łódź", "Lublin", "Zamość", "Ełk", "Elbląg", "Ąbc", "Azory", "10 Pułk"]
 check(sorted(words, key=D.polish_sort_key) == ["10 Pułk", "Azory", "Ąbc", "Elbląg", "Ełk", "Lublin", "Łódź", "Zamość", "Żyrardów"],
       f"Polish alphabetical order: {sorted(words, key=D.polish_sort_key)}")
@@ -96,8 +96,8 @@ check(box["preview"] == "ul. Floriańska 3, 30001 Kraków", f"live preview: {box
 check(res and res["postal_code"] == "30-001" and res["street"] == "ul. Floriańska", f"postal code normalised, spaces collapsed: {res}")
 
 # 4. List manager via Settings > Adresy…
-NEW1 = {"street": "ul. Długa", "number": "15", "apartment": "", "postal_code": "80-827", "city": "Gdańsk"}
-DUP = {"street": "", "number": "7", "apartment": "", "postal_code": "", "city": "Łódź"}
+NEW1 = {"name": "Magazyn", "street": "ul. Długa", "number": "15", "apartment": "", "postal_code": "80-827", "city": "Gdańsk"}
+DUP = {"name": "", "street": "", "number": "7", "apartment": "", "postal_code": "", "city": "Łódź"}
 def lm(): return find(D.ListManagerDialog)
 def add_click(): lm().add()
 def select_text(text):
@@ -119,16 +119,16 @@ steps(add_click, fill_place(NEW1), snapshot("after_add"),
       lambda: lm().sort(), snapshot("sorted"),
       lambda: lm().on_ok())
 app.manage_list("places")
-check(box["after_add"][-1] == "ul. Długa 15, 80-827 Gdańsk", "add: new address appended and shown")
+check(box["after_add"][-1] == "Magazyn, ul. Długa 15, 80-827 Gdańsk", "add: new address appended and shown")
 check("już jest na liście" in box["dup_err"], "duplicate address rejected")
-check(box["search"] == ["ul. Długa 15, 80-827 Gdańsk"], f"search filters (multi-word, case-insensitive): {box['search']}")
+check(box["search"] == ["Magazyn, ul. Długa 15, 80-827 Gdańsk"], f"search filters (multi-word, case-insensitive): {box['search']}")
 check(asked and "(2×)" in asked[-1], f"delete warns how often the value is used in the open log: {asked[-1][-90:] if asked else ''}")
 check("7, Łódź" not in box["after_delete"], "delete removes the entry")
 check(box["sorted"] == sorted(box["sorted"], key=D.polish_sort_key), "sort A–Z (Polish order)")
 saved = read(cfg)["places"]
 check(NEW1 in saved and not any(isinstance(p, dict) and p.get("city") == "Łódź" for p in saved) and "Stary adres 5" in saved,
       "Zapisz writes the list to config.json (dicts + kept legacy entry)")
-check(app.choices["route_to"] == app.choices["route_from"] and "ul. Długa 15, 80-827 Gdańsk" in app.choices["route_to"],
+check(app.choices["route_to"] == app.choices["route_from"] and "Magazyn, ul. Długa 15, 80-827 Gdańsk" in app.choices["route_to"],
       "dropdown values refreshed after saving")
 
 # cancel discards changes
@@ -143,7 +143,7 @@ app.manage_list("purpose")
 check(read(cfg)["purpose"] == ["Spotkanie z klientem"], f"purpose edited (whitespace tidied): {read(cfg)['purpose']}")
 
 # 5. "+" in the trip dialog
-NEW2 = {"street": "ul. Nowa", "number": "8", "apartment": "", "postal_code": "02-001", "city": "Warszawa"}
+NEW2 = {"name": "", "street": "ul. Nowa", "number": "8", "apartment": "", "postal_code": "02-001", "city": "Warszawa"}
 NEW2_TEXT = "ul. Nowa 8, 02-001 Warszawa"
 def plus_to():
     rd = find(G.RowDialog)

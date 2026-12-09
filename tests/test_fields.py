@@ -1,10 +1,10 @@
 import json, shutil, sys, time
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-import RoadReporter as R
-import RoadReporterGUI as G
+import ewidencja_core as R
+import ewidencja_gui as G
 G.PROFILE_FILE = G.Path(__file__).parent / '_test_profile.json'
-import RoadReporter as _R; _R.PROFILE_FILE = G.PROFILE_FILE
+import ewidencja_core as _R; _R.PROFILE_FILE = G.PROFILE_FILE
 from SearchableSelect import SearchableSelect
 
 s = Path(sys.argv[2]) / "fields"
@@ -26,7 +26,7 @@ G.messagebox.showinfo = lambda *a, **k: None
 old = s / "old.json"
 old.write_text(json.dumps([{"id": "A", "name": "Old Rd", "length_km": 1, "condition": "Good", "last_inspection": ""}]), encoding="utf-8")
 t = R.load_table(old)
-check(len(t["rows"]) == 1 and t["fields"] == {"title": "", "period_from": "", "period_to": "", "start_odometer": "", "notes": ""}, "old list-format file loads, fields empty")
+check(len(t["rows"]) == 1 and t["fields"] == {"title": "", "period_from": "", "period_to": "", "start_odometer": ""}, "old list-format file loads, fields empty")
 extra = s / "extra.json"
 extra.write_text(json.dumps({"fields": {"title": "T", "custom": "keep me", "date": None}, "rows": []}), encoding="utf-8")
 t = R.load_table(extra)
@@ -55,22 +55,19 @@ d = read(old)
 check(isinstance(d, dict) and d["fields"]["title"] == "North district 2026" and len(d["rows"]) == 1, "title saved after pause; file converted to new format, rows kept")
 
 app.field_vars["period_to"].set("2026-11-30"); app.field_vars["period_from"].set("2026-11-01")
-app.notes.insert("1.0", "Line one & <two>\nLine two")
 pump(800)
 f = read(old)["fields"]
 check(f["period_to"] == "2026-11-30" and f["period_from"] == "2026-11-01", "period saved")
-check(f["notes"] == "Line one & <two>\nLine two", "multi-line notes saved")
+check(not hasattr(app, "notes") and "notes" not in app.field_vars and "notes" not in f, "no notes field ('Uwagi' removed)")
 
 # 3. Switching tables right after typing must not lose or misplace the edit
 app.field_vars["period_to"].set("2026-12-31")      # pending (not yet saved)
 app.open_table(extra)
 check(read(old)["fields"]["period_to"] == "2026-12-31", "pending edit flushed to the OLD table before switching")
-check(app.field_vars["title"].get() == "T" and app.field_vars["period_to"].get() == "" and app.notes.get("1.0", "end-1c") == "",
+check(app.field_vars["title"].get() == "T" and app.field_vars["period_to"].get() == "",
       "panel shows the new table's fields")
 pump(800)
 check(read(extra)["fields"].get("period_to", "") == "" and read(extra)["fields"]["custom"] == "keep me", "loading a table doesn't write the old values into it")
-app.notes.edit_undo() if app.notes.edit("canundo") else None
-check(app.notes.get("1.0", "end-1c") == "", "undo history doesn't carry over between tables")
 
 # 4. Row edits keep fields
 G.RowDialog = lambda parent, title, row=None, choices=None, defaults=None, add_value=None: type("D", (), {"result": {"id": "N", "name": "New", "length_km": 2.0, "condition": "Good", "last_inspection": ""}})()
@@ -87,7 +84,7 @@ check(read(s / "copy.json")["fields"]["title"] == "Copied title" and read(extra)
 # 6. New table has empty fields
 G.filedialog.asksaveasfilename = lambda **k: str(s / "new.json")
 app.new_table()
-check(read(s / "new.json") == {"fields": {"title": "", "period_from": "", "period_to": "", "start_odometer": "", "notes": ""}, "rows": []} and
+check(read(s / "new.json") == {"fields": {"title": "", "period_from": "", "period_to": "", "start_odometer": ""}, "rows": []} and
       app.field_vars["title"].get() == "", "New table: empty fields in file and panel")
 
 # 7. Closing right after typing saves
@@ -101,9 +98,8 @@ G.save_state({"last_file": str(s / "broken.json")})
 R.DATA_FILE = G.DATA_FILE = (s / "broken.json").resolve()
 app = G.RoadReporterApp()
 entry = [w for w in app.field_widgets if not isinstance(w, SearchableSelect)][0]
-check(app.data_file is None and str(entry.cget("state")) == "disabled" and str(app.notes.cget("state")) == "disabled"
-      and not region[0].enabled if False else (app.data_file is None and str(entry.cget("state")) == "disabled"
-      and str(app.notes.cget("state")) == "disabled" and not [w for w in app.field_widgets if isinstance(w, SearchableSelect)][0].enabled),
+check(app.data_file is None and str(entry.cget("state")) == "disabled"
+      and not [w for w in app.field_widgets if isinstance(w, SearchableSelect)][0].enabled,
       "no table open: details panel disabled")
 app.destroy()
 

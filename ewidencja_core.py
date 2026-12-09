@@ -1,4 +1,6 @@
-"""Road Reporter - vehicle mileage log (ewidencja przebiegu pojazdu) with PDF export via ReportLab.
+"""Ewidencja – core: vehicle mileage log (ewidencja przebiegu pojazdu) data, files, PDF export via ReportLab.
+
+Also a command-line PDF export: python ewidencja_core.py data/road_data.json -o ewidencja.pdf
 
 Data model
   table fields  : taxpayer, vehicle, record period, starting odometer reading, ...
@@ -13,7 +15,9 @@ for the Polish tax office); code and comments are in English.
 import json
 import math
 import os
+import re
 import shutil
+import sys
 from datetime import date, datetime
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -28,10 +32,39 @@ from reportlab.pdfbase.pdfmetrics import registerFontFamily
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-# Folders live next to this script, regardless of the current working directory.
-BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"        # data tables (one JSON file per table)
-CONFIG_DIR = BASE_DIR / "config"    # configuration
+APP_NAME = "Ewidencja przebiegu pojazdu"
+APP_VERSION = "1.0.0"
+FROZEN = getattr(sys, "frozen", False)  # running as the built Ewidencja.exe (PyInstaller)
+
+
+def documents_dir():
+    """The user's Documents folder (also when Windows moved it, e.g. to OneDrive)."""
+    if os.name == "nt":
+        try:
+            import ctypes
+            from ctypes import wintypes
+            from uuid import UUID
+            folder_id = UUID("{FDD39AD0-238F-46AF-ADB4-6C85480369C7}")  # FOLDERID_Documents
+            guid = (ctypes.c_ubyte * 16).from_buffer_copy(folder_id.bytes_le)
+            path = wintypes.LPWSTR()
+            if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(path)) == 0:
+                try:
+                    return Path(path.value)
+                finally:
+                    ctypes.windll.ole32.CoTaskMemFree(path)
+        except (OSError, AttributeError, ValueError):
+            pass
+    return Path.home() / "Documents"
+
+
+# Program files (samples, optional fonts): next to this script, or inside the built exe.
+BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+# The user's own files (config/, data/). Running from the source code: the project folder, as before.
+# The installed exe can't write into its own folder, so it uses Documents\Ewidencja przebiegu instead,
+# which is also easy to find and back up, and untouched by updates. EWIDENCJA_DIR overrides it (testing).
+USER_DIR = Path(os.environ.get("EWIDENCJA_DIR") or (documents_dir() / "Ewidencja przebiegu" if FROZEN else BASE_DIR))
+DATA_DIR = USER_DIR / "data"        # data tables (one JSON file per table)
+CONFIG_DIR = USER_DIR / "config"    # configuration
 FONT_DIR = BASE_DIR / "fonts"       # optional: put DejaVuSans.ttf + DejaVuSans-Bold.ttf here
 SAMPLES_DIR = BASE_DIR / "samples"  # fictional example config/data, copied on the very first start
 DATA_FILE = DATA_DIR / "road_data.json"  # default table, created with sample data if missing
@@ -52,7 +85,6 @@ TABLE_FIELDS = [
     ("period_from", "Okres od"),
     ("period_to", "Okres do"),
     ("start_odometer", "Stan licznika na początek (km)"),  # car's counter reading before the first trip
-    ("notes", "Uwagi"),
 ]
 # Fields of each row (one work trip): (key, GUI label). All are required.
 # The driver isn't asked per trip: it's the profile's full name.
@@ -71,20 +103,14 @@ DROPDOWN_FIELDS = ["route_from", "route_to", "purpose"]
 # From and To share one list of addresses.
 CONFIG_KEY = {"route_from": "places", "route_to": "places"}
 
-# Written to config/config.json if it doesn't exist: list name -> allowed values.
-# The example values are meant to be replaced by the user. Other row or table field
-# keys can be added too (e.g. "driver", "registration") to make them dropdowns.
-DEFAULT_CONFIG = {
-    "places": [
-        {"street": "ul. Złota", "number": "1", "apartment": "", "postal_code": "00-120", "city": "Warszawa"},
-        {"street": "ul. Piotrkowska", "number": "10", "apartment": "", "postal_code": "90-001", "city": "Łódź"},
-        {"street": "ul. Bohaterów Warszawy", "number": "4", "apartment": "", "postal_code": "05-800", "city": "Pruszków"},
-    ],
-    "purpose": ["Spotkanie z klientem", "Dostawa towaru", "Odbiór materiałów", "Wizyta w urzędzie"],
-}
+# Written to config/config.json if it doesn't exist: list name -> allowed values. Empty, so a
+# fresh install starts clean; the user fills the lists in the app (Ustawienia > Adresy…, Cele wyjazdu…).
+# Other row or table field keys can be added too (e.g. "driver", "registration") to make them dropdowns.
+DEFAULT_CONFIG = {"places": [], "purpose": []}
 
 # Parts of a structured address in config.json "places": (key, GUI label).
 PLACE_FIELDS = [
+    ("name", "Nazwa (opcjonalnie)"),
     ("street", "Ulica"),
     ("number", "Nr budynku"),
     ("apartment", "Nr lokalu"),
@@ -94,10 +120,8 @@ PLACE_FIELDS = [
 
 
 def place_text(place):
-    """One-line address, e.g. "ul. Złota 1/2, 00-120 Warszawa". Plain-text entries pass through.
-
-    Any other keys in the dict (like the "name" older versions stored) are ignored.
-    """
+    """One-line address, name first if given: "Biuro, ul. Złota 1/2, 00-120 Warszawa".
+    Plain-text entries pass through."""
     if not isinstance(place, dict):
         return str(place)
     get = lambda k: str(place.get(k) or "").strip()
@@ -105,7 +129,7 @@ def place_text(place):
     if get("apartment"):
         street += f"/{get('apartment')}"
     city = " ".join(x for x in (get("postal_code"), get("city")) if x)
-    return ", ".join(x for x in (street, city) if x)
+    return ", ".join(x for x in (get("name"), street, city) if x)
 
 
 def field_choices(config):
@@ -116,17 +140,6 @@ def field_choices(config):
         if list_name in texts:
             choices[field] = texts[list_name]
     return choices
-
-# Sample table, written to data/road_data.json only if that file doesn't exist.
-SAMPLE_FIELDS = {"title": "", "period_from": "2026-11-01", "period_to": "2026-11-30",
-                 "start_odometer": "45230", "notes": ""}
-_OFFICE, _LODZ, _PRUSZKOW = "ul. Złota 1, 00-120 Warszawa", "ul. Piotrkowska 10, 90-001 Łódź", \
-    "ul. Bohaterów Warszawy 4, 05-800 Pruszków"  # = place_text() of DEFAULT_CONFIG["places"]
-SAMPLE_TRIPS = [
-    {"date": "2026-11-03", "route_from": _OFFICE, "route_to": _LODZ, "purpose": "Spotkanie z klientem", "length_km": 135.0},
-    {"date": "2026-11-03", "route_from": _LODZ, "route_to": _OFFICE, "purpose": "Spotkanie z klientem", "length_km": 136.5},
-    {"date": "2026-11-05", "route_from": _OFFICE, "route_to": _PRUSZKOW, "purpose": "Odbiór materiałów", "length_km": 21.0},
-]
 
 
 # --- numbers & dates ----------------------------------------------------------
@@ -219,7 +232,7 @@ def install_samples():
         return []
     copied = []
     for src in sorted(SAMPLES_DIR.rglob("*.json")):
-        dst = BASE_DIR / src.relative_to(SAMPLES_DIR)
+        dst = USER_DIR / src.relative_to(SAMPLES_DIR)
         if not dst.exists():
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dst)
@@ -283,13 +296,12 @@ def load_table(path=DATA_FILE):
 
     File format: {"fields": {"title": ..., ...}, "rows": [...]}. An older file that is
     just a list of rows is accepted too (its fields start empty).
-    Only the default table is created (with sample data) when missing; any other
-    missing file raises FileNotFoundError rather than silently becoming sample data.
+    Only the default table is created (empty) when missing; any other missing file
+    raises FileNotFoundError rather than silently becoming a new empty log.
     """
     path = Path(path)
     if not path.exists() and path.resolve() == DATA_FILE:
-        table = new_table([dict(r) for r in SAMPLE_TRIPS])
-        table["fields"].update(SAMPLE_FIELDS)
+        table = new_table()
         save_table(table, path)
         return table
     with open(path, encoding="utf-8") as f:
@@ -411,8 +423,6 @@ def build_details(fields, profile, start, end, total, st):
         ("Stan licznika na koniec okresu", f"{fmt_km_pl(end)} km"),
         ("Liczba km przejechanych w okresie", f"{fmt_km_pl(total)} km"),
     ]
-    if (fields.get("notes") or "").strip():
-        items.append(("Uwagi", fields["notes"].strip()))
     data = [[Paragraph(f"<b>{escape(label)}:</b>", st["normal"]), P(value, st["normal"])] for label, value in items]
     table = Table(data, colWidths=[6 * cm, 12 * cm], hAlign="LEFT")
     table.setStyle(TableStyle([
@@ -431,8 +441,8 @@ ODO_COL = 5    # odometer column: start reading on top, end reading below
 SPLIT_COLS = (ROUTE_COL, ODO_COL)  # columns split horizontally; all others span both rows of a trip
 KM_COL = 4     # distance column
 # cm, 18 cm in total. Route is wide enough for typical one-line addresses; the others are as narrow
-# as their content allows without breaking words ("03.11.2026", "Liczba km", "Podpis", trip no. "999").
-COL_WIDTHS = [1.0, 2.0, 5.2, 2.4, 1.5, 2.1, 2.3, 1.5]
+# as their content allows without breaking words ("03.11.2026", "Liczba km", trip no. "999").
+COL_WIDTHS = [1.0, 2.0, 6.2, 2.9, 1.5, 2.1, 2.3]
 MAX_TRIPS_PER_PAGE = 15  # readability limit; fewer fit when routes/purposes wrap onto several lines
 PAGE_SUMMARY = ["Suma km na tej stronie", "Z przeniesienia (poprzednie strony)", "Razem"]
 
@@ -448,21 +458,21 @@ def build_page_table(rows, readings, first_no, carried, st, driver=""):
     head = lambda text: P(text, st["head"])
     data = [
         [head("Lp."), head("Data wyjazdu"), head("Trasa – skąd"), head("Cel wyjazdu"),
-         head("Liczba km"), head("Stan licznika – początek"), head("Imię i nazwisko kierowcy"), head("Podpis")],
-        ["", "", head("Trasa – dokąd"), "", "", head("Stan licznika – koniec"), "", ""],
+         head("Liczba km"), head("Stan licznika – początek"), head("Imię i nazwisko kierowcy")],
+        ["", "", head("Trasa – dokąd"), "", "", head("Stan licznika – koniec"), ""],
     ]
     for n, (r, (trip_start, trip_end)) in enumerate(zip(rows, readings), first_no):
         data.append([P(n, st["cell_c"]), P(fmt_date_pl(r.get("date", "")), st["date"]),
                      P(r.get("route_from", ""), st["route"]),
                      P(r.get("purpose", ""), st["cell"]), P(fmt_km_pl(r["length_km"]), st["cell_r"]),
                      # a driver stored on the trip (older files) wins over the profile name
-                     P(fmt_km_pl(trip_start), st["cell_r"]), P(r.get("driver") or driver, st["cell"]), ""])
-        data.append(["", "", P(r.get("route_to", ""), st["route"]), "", "", P(fmt_km_pl(trip_end), st["cell_r"]), "", ""])
+                     P(fmt_km_pl(trip_start), st["cell_r"]), P(r.get("driver") or driver, st["cell"])])
+        data.append(["", "", P(r.get("route_to", ""), st["route"]), "", "", P(fmt_km_pl(trip_end), st["cell_r"]), ""])
 
     page_km = round(sum(r["length_km"] for r in rows), 3)
     first_summary = len(data)
     for label, km in zip(PAGE_SUMMARY, [page_km, carried, round(page_km + carried, 3)]):
-        data.append([P(label, st["total"]), "", "", "", P(fmt_km_pl(km), st["total"]), "", "", ""])
+        data.append([P(label, st["total"]), "", "", "", P(fmt_km_pl(km), st["total"]), "", ""])
 
     table = Table(data, colWidths=[w * cm for w in COL_WIDTHS])
     commands = [
@@ -491,11 +501,84 @@ def build_page_table(rows, readings, first_no, carried, st, driver=""):
     return table
 
 
-def paginate(rows, readings, st, driver, width, first_height, other_height, tail_height):
+MONTHS_PL = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec",
+             "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"]
+BLANK = "………………"  # left in the closing sentence when a value is unknown, to fill in by hand
+
+
+def closing_month(fields, rows):
+    """Month the log ends in: "Okres do", else the latest valid trip date, else None."""
+    end = parse_date(fields.get("period_to"))  # already validated by generate_report
+    if end:
+        return end
+    dates = []
+    for r in rows:
+        try:
+            d = parse_date(r.get("date"))
+        except ValueError:
+            d = None
+        if d:
+            dates.append(d)
+    return max(dates) if dates else None
+
+
+FORBIDDEN_IN_FILE_NAMES = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def pdf_file_name(fields, rows=()):
+    """Suggested PDF file name, in Polish: the log's title ("Ewidencja przebiegu pojazdu – listopad 2026.pdf").
+    Without a title: the default title plus the month and year of the period, when known."""
+    title = (fields.get("title") or "").strip()
+    if not title:
+        try:
+            month = closing_month(fields, rows)
+        except ValueError:  # invalid "Okres do": no month, just the default title
+            month = None
+        title = f"{DEFAULT_TITLE} – {MONTHS_PL[month.month - 1]} {month.year}" if month else DEFAULT_TITLE
+    name = FORBIDDEN_IN_FILE_NAMES.sub("-", title)  # characters Windows doesn't allow in file names
+    name = " ".join(name.split()).strip(" .")[:120].rstrip(" .")  # no trailing dots/spaces, sane length
+    return f"{name or DEFAULT_TITLE}.pdf"
+
+
+def closing_sentence(end_reading, month_date, st):
+    """ "Stan licznika … km na koniec miesiąca … roku …" for the page footer."""
+    month = MONTHS_PL[month_date.month - 1] if month_date else BLANK
+    year = str(month_date.year) if month_date else BLANK
+    return Paragraph(f"Stan licznika <b>{fmt_km_pl(end_reading)} km</b> na koniec miesiąca <b>{month}</b> "
+                     f"roku <b>{year}</b>", st["normal"])
+
+
+# Page footer, drawn at the bottom of every page (y positions from the bottom edge of the page):
+#   Stan licznika … na koniec miesiąca … roku …            ____________________
+#   Nr rej. WX 12345 · Strona 1 z 2                            Podpis podatnika
+MARGIN_X = 1.5 * cm
+FOOTER_Y = 2.0 * cm           # baseline of the closing sentence; the signature line is level with it
+FOOTER_INFO_Y = 1.35 * cm     # small second row: registration + page number (left), signature label (right)
+BOTTOM_MARGIN = 3.4 * cm      # keeps the tables clear of the footer (incl. space to sign above the line)
+SIGN_WIDTH = 6.5 * cm
+
+
+def draw_page_footer(canvas, sentence, info):
+    """The one page footer: closing sentence, signature line and "Nr rej. … · Strona N z M"."""
+    page_w = A4[0]
+    canvas.saveState()
+    _, h = sentence.wrapOn(canvas, page_w - 2 * MARGIN_X - SIGN_WIDTH - 1 * cm, 2 * cm)
+    sentence.drawOn(canvas, MARGIN_X, FOOTER_Y - h + 3)  # one-line paragraph: its baseline lands on FOOTER_Y
+    x1, x2 = page_w - MARGIN_X - SIGN_WIDTH, page_w - MARGIN_X
+    canvas.setLineWidth(0.5)
+    canvas.line(x1, FOOTER_Y, x2, FOOTER_Y)
+    canvas.setFont(FONT, 8)
+    canvas.setFillColor(colors.grey)
+    canvas.drawCentredString((x1 + x2) / 2, FOOTER_INFO_Y, "Podpis podatnika")
+    canvas.drawString(MARGIN_X, FOOTER_INFO_Y, info)
+    canvas.restoreState()
+
+
+def paginate(rows, readings, st, driver, width, first_height, other_height):
     """Split trips into pages: (first index, count, km carried over from previous pages) per page.
 
     A page takes as many trips as fit (at most MAX_TRIPS_PER_PAGE), measuring the real table
-    height so long, wrapping texts never overflow. The last page must also fit the signature.
+    height so long, wrapping texts never overflow.
     """
     pages, i, carried = [], 0, 0.0
 
@@ -511,9 +594,6 @@ def paginate(rows, readings, st, driver, width, first_height, other_height, tail
         if n == 0 and i < len(rows):
             n = 1  # a single trip taller than a page: let ReportLab split it rather than loop forever
         last = i + n >= len(rows)
-        if last and n > 1 and height(n) + tail_height > avail:
-            n -= 1  # leave room for the signature: move the last trip to a new page
-            last = False
         pages.append((i, n, carried))
         carried = round(carried + sum(r["length_km"] for r in rows[i:i + n]), 3)
         i += n
@@ -547,13 +627,9 @@ def generate_report(filename="road_report.pdf", rows=None, fields=None, profile=
     driver = profile.get("driver", "")
     st = pdf_styles()
 
-    doc = SimpleDocTemplate(filename, pagesize=A4, title=title, leftMargin=1.5 * cm, rightMargin=1.5 * cm,
-                            topMargin=1.5 * cm, bottomMargin=2 * cm,
+    doc = SimpleDocTemplate(filename, pagesize=A4, title=title, leftMargin=MARGIN_X, rightMargin=MARGIN_X,
+                            topMargin=1.5 * cm, bottomMargin=BOTTOM_MARGIN,
                             initialFontName=FONT)  # canvas default is Helvetica, which has no Polish letters
-    signature = Table([["", P("Podpis podatnika", st["small"])]], colWidths=[11 * cm, 7 * cm])
-    signature.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), FONT),
-                                   ("LINEABOVE", (1, 0), (1, 0), 0.5, colors.black),
-                                   ("ALIGN", (1, 0), (1, 0), "CENTER")]))
     header = [
         P(title, st["title"]),
         P(f"Wygenerowano {date.today():%d.%m.%Y}", st["small"]),
@@ -561,16 +637,13 @@ def generate_report(filename="road_report.pdf", rows=None, fields=None, profile=
         build_details(fields, profile, start, end, total, st),
         Spacer(1, 0.5 * cm),
     ]
-    tail = [Spacer(1, 1.6 * cm), signature]
-
     # Space available for tables: the page frame (6pt padding each side) minus the header on page 1.
     width, frame_height = doc.width - 12, doc.height - 12
     used = lambda flowables: sum(f.wrap(width, frame_height)[1] + f.getSpaceBefore() + f.getSpaceAfter()
                                  for f in flowables)
     safety = 6  # pt
     pages = paginate(rows, readings, st, driver, width,
-                     first_height=frame_height - used(header) - safety,
-                     other_height=frame_height - safety, tail_height=used(tail))
+                     first_height=frame_height - used(header) - safety, other_height=frame_height - safety)
 
     story = list(header)
     for page_no, (first, count, carried) in enumerate(pages):
@@ -578,14 +651,15 @@ def generate_report(filename="road_report.pdf", rows=None, fields=None, profile=
             story.append(PageBreak())
         story.append(build_page_table(rows[first:first + count], readings[first:first + count], first + 1,
                                       carried, st, driver))
-    story += tail
+
+    month = closing_month(fields, rows)
+    registration = (profile.get("registration") or "").strip()
 
     def on_page(canvas, doc):
-        canvas.saveState()
-        canvas.setFont(FONT, 8)
-        canvas.drawRightString(A4[0] - 1.5 * cm, 1.2 * cm, f"Strona {doc.page} z {len(pages)}")
-        canvas.drawString(1.5 * cm, 1.2 * cm, f"{title} – {profile.get('registration', '')}".rstrip(" –"))
-        canvas.restoreState()
+        page = f"Strona {doc.page} z {len(pages)}"
+        info = f"Nr rej. {registration} · {page}" if registration else page
+        # A fresh Paragraph per page: drawing it twice from one object is not supported.
+        draw_page_footer(canvas, closing_sentence(end, month, st), info)
 
     doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
     print(f"Zapisano PDF: {filename}")
@@ -598,7 +672,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Tworzy PDF z ewidencją przebiegu pojazdu na podstawie pliku JSON.")
     parser.add_argument("table", nargs="?", default=str(DATA_FILE),
                         help="plik JSON z ewidencją (domyślnie: data/road_data.json)")
-    parser.add_argument("-o", "--output", help="plik PDF do zapisania (domyślnie: <nazwa ewidencji>_ewidencja.pdf)")
+    parser.add_argument("-o", "--output", help="plik PDF do zapisania (domyślnie: tytuł ewidencji, np. \"Ewidencja przebiegu pojazdu – listopad 2026.pdf\")")
     args = parser.parse_args()
     install_samples()
     path = Path(args.table)
@@ -609,6 +683,6 @@ if __name__ == "__main__":
     except ValueError as e:  # includes invalid JSON
         parser.exit(1, f"błąd: nie można odczytać {path}: {e}\n")
     try:
-        generate_report(args.output or f"{path.stem}_ewidencja.pdf", table["rows"], table["fields"])
+        generate_report(args.output or pdf_file_name(table["fields"], table["rows"]), table["rows"], table["fields"])
     except (ValueError, RuntimeError) as e:  # e.g. start odometer not set, no font found
         parser.exit(1, f"błąd: {e}\n")

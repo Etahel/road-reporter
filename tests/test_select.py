@@ -1,9 +1,9 @@
 """Drive the real SearchableSelect inside the real RowDialog with generated key/mouse events."""
 import sys, time, traceback
 sys.path.insert(0, sys.argv[1])
-import RoadReporterGUI as G
+import ewidencja_gui as G
 G.PROFILE_FILE = G.Path(__file__).parent / '_test_profile.json'
-import RoadReporter as _R; _R.PROFILE_FILE = G.PROFILE_FILE
+import ewidencja_core as _R; _R.PROFILE_FILE = G.PROFILE_FILE
 import SearchableSelect as S
 
 VALUES = [f"Value {i:03d}" for i in range(600)] + ["River Road", "Riverside Avenue", "Big River Lane", "Łódzka"]

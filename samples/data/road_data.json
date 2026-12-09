@@ -3,175 +3,174 @@
     "title": "Ewidencja przebiegu pojazdu – listopad 2026",
     "period_from": "2026-11-01",
     "period_to": "2026-11-30",
-    "start_odometer": "45230",
-    "notes": "Pojazd służbowy wykorzystywany wyłącznie do celów działalności gospodarczej."
+    "start_odometer": "45230"
   },
   "rows": [
     {
       "date": "2026-11-03",
-      "route_from": "ul. Złota 44/12, 00-120 Warszawa",
-      "route_to": "ul. Wolska 120, 01-258 Warszawa",
+      "route_from": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
+      "route_to": "Hurtownia ABC, ul. Wolska 120, 01-258 Warszawa",
       "purpose": "Serwis urządzeń u klienta",
       "length_km": 9.4
     },
     {
       "date": "2026-11-03",
-      "route_from": "ul. Wolska 120, 01-258 Warszawa",
-      "route_to": "ul. Złota 44/12, 00-120 Warszawa",
+      "route_from": "Hurtownia ABC, ul. Wolska 120, 01-258 Warszawa",
+      "route_to": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
       "purpose": "Serwis urządzeń u klienta",
       "length_km": 9.6
     },
     {
       "date": "2026-11-04",
-      "route_from": "ul. Złota 44/12, 00-120 Warszawa",
-      "route_to": "ul. Bohaterów Warszawy 4, 05-800 Pruszków",
+      "route_from": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
+      "route_to": "Magazyn, ul. Bohaterów Warszawy 4, 05-800 Pruszków",
       "purpose": "Dostawa materiałów",
       "length_km": 17.8
     },
     {
       "date": "2026-11-04",
-      "route_from": "ul. Bohaterów Warszawy 4, 05-800 Pruszków",
-      "route_to": "ul. Złota 44/12, 00-120 Warszawa",
+      "route_from": "Magazyn, ul. Bohaterów Warszawy 4, 05-800 Pruszków",
+      "route_to": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
       "purpose": "Dostawa materiałów",
       "length_km": 18.1
     },
     {
       "date": "2026-11-05",
-      "route_from": "ul. Złota 44/12, 00-120 Warszawa",
-      "route_to": "ul. Piotrkowska 210, 90-361 Łódź",
+      "route_from": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
+      "route_to": "Zakład Mech-Pol, ul. Piotrkowska 210, 90-361 Łódź",
       "purpose": "Montaż instalacji",
       "length_km": 136.2
     },
     {
       "date": "2026-11-05",
-      "route_from": "ul. Piotrkowska 210, 90-361 Łódź",
-      "route_to": "ul. Złota 44/12, 00-120 Warszawa",
+      "route_from": "Zakład Mech-Pol, ul. Piotrkowska 210, 90-361 Łódź",
+      "route_to": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
       "purpose": "Montaż instalacji",
       "length_km": 135.9
     },
     {
       "date": "2026-11-06",
-      "route_from": "ul. Złota 44/12, 00-120 Warszawa",
-      "route_to": "ul. Świętokrzyska 12, 00-916 Warszawa",
+      "route_from": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
+      "route_to": "Urząd Skarbowy, ul. Świętokrzyska 12, 00-916 Warszawa",
       "purpose": "Złożenie dokumentów",
       "length_km": 2.3
     },
     {
       "date": "2026-11-06",
-      "route_from": "ul. Świętokrzyska 12, 00-916 Warszawa",
-      "route_to": "ul. Złota 44/12, 00-120 Warszawa",
+      "route_from": "Urząd Skarbowy, ul. Świętokrzyska 12, 00-916 Warszawa",
+      "route_to": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
       "purpose": "Złożenie dokumentów",
       "length_km": 2.4
     },
     {
       "date": "2026-11-10",
-      "route_from": "ul. Złota 44/12, 00-120 Warszawa",
-      "route_to": "ul. Przemysłowa 8, 05-092 Łomianki",
+      "route_from": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
+      "route_to": "Dostawca części, ul. Przemysłowa 8, 05-092 Łomianki",
       "purpose": "Odbiór części",
       "length_km": 14.7
     },
     {
       "date": "2026-11-10",
-      "route_from": "ul. Przemysłowa 8, 05-092 Łomianki",
-      "route_to": "al. Jerozolimskie 181, 02-222 Warszawa",
+      "route_from": "Dostawca części, ul. Przemysłowa 8, 05-092 Łomianki",
+      "route_to": "Drukarnia Nova, al. Jerozolimskie 181, 02-222 Warszawa",
       "purpose": "Serwis urządzeń u klienta",
       "length_km": 19.3
     },
     {
       "date": "2026-11-10",
-      "route_from": "al. Jerozolimskie 181, 02-222 Warszawa",
-      "route_to": "ul. Złota 44/12, 00-120 Warszawa",
+      "route_from": "Drukarnia Nova, al. Jerozolimskie 181, 02-222 Warszawa",
+      "route_to": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
       "purpose": "Serwis urządzeń u klienta",
       "length_km": 6.1
     },
     {
       "date": "2026-11-12",
-      "route_from": "ul. Złota 44/12, 00-120 Warszawa",
-      "route_to": "ul. Kościuszki 15, 05-500 Piaseczno",
+      "route_from": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
+      "route_to": "Piekarnia Kłos, ul. Kościuszki 15, 05-500 Piaseczno",
       "purpose": "Przegląd okresowy",
       "length_km": 21.5
     },
     {
       "date": "2026-11-12",
-      "route_from": "ul. Kościuszki 15, 05-500 Piaseczno",
-      "route_to": "ul. Złota 44/12, 00-120 Warszawa",
+      "route_from": "Piekarnia Kłos, ul. Kościuszki 15, 05-500 Piaseczno",
+      "route_to": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
       "purpose": "Przegląd okresowy",
       "length_km": 21.8
     },
     {
       "date": "2026-11-14",
-      "route_from": "ul. Złota 44/12, 00-120 Warszawa",
-      "route_to": "ul. Marszałkowska 142, 00-061 Warszawa",
+      "route_from": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
+      "route_to": "Bank, ul. Marszałkowska 142, 00-061 Warszawa",
       "purpose": "Sprawy bankowe",
       "length_km": 1.6
     },
     {
       "date": "2026-11-14",
-      "route_from": "ul. Marszałkowska 142, 00-061 Warszawa",
-      "route_to": "ul. Złota 44/12, 00-120 Warszawa",
+      "route_from": "Bank, ul. Marszałkowska 142, 00-061 Warszawa",
+      "route_to": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
       "purpose": "Sprawy bankowe",
       "length_km": 1.7
     },
     {
       "date": "2026-11-17",
-      "route_from": "ul. Złota 44/12, 00-120 Warszawa",
-      "route_to": "ul. Zamkowa 1, 26-600 Radom",
+      "route_from": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
+      "route_to": "Hotel Zamek, ul. Zamkowa 1, 26-600 Radom",
       "purpose": "Montaż instalacji",
       "length_km": 104.3
     },
     {
       "date": "2026-11-17",
-      "route_from": "ul. Zamkowa 1, 26-600 Radom",
-      "route_to": "ul. Złota 44/12, 00-120 Warszawa",
+      "route_from": "Hotel Zamek, ul. Zamkowa 1, 26-600 Radom",
+      "route_to": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
       "purpose": "Montaż instalacji",
       "length_km": 104.0
     },
     {
       "date": "2026-11-19",
-      "route_from": "ul. Złota 44/12, 00-120 Warszawa",
-      "route_to": "ul. Wolska 120, 01-258 Warszawa",
+      "route_from": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
+      "route_to": "Hurtownia ABC, ul. Wolska 120, 01-258 Warszawa",
       "purpose": "Spotkanie z klientem",
       "length_km": 9.5
     },
     {
       "date": "2026-11-19",
-      "route_from": "ul. Wolska 120, 01-258 Warszawa",
-      "route_to": "ul. Bohaterów Warszawy 4, 05-800 Pruszków",
+      "route_from": "Hurtownia ABC, ul. Wolska 120, 01-258 Warszawa",
+      "route_to": "Magazyn, ul. Bohaterów Warszawy 4, 05-800 Pruszków",
       "purpose": "Dostawa materiałów",
       "length_km": 15.2
     },
     {
       "date": "2026-11-19",
-      "route_from": "ul. Bohaterów Warszawy 4, 05-800 Pruszków",
-      "route_to": "ul. Złota 44/12, 00-120 Warszawa",
+      "route_from": "Magazyn, ul. Bohaterów Warszawy 4, 05-800 Pruszków",
+      "route_to": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
       "purpose": "Dostawa materiałów",
       "length_km": 18.0
     },
     {
       "date": "2026-11-24",
-      "route_from": "ul. Złota 44/12, 00-120 Warszawa",
-      "route_to": "al. Jerozolimskie 181, 02-222 Warszawa",
+      "route_from": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
+      "route_to": "Drukarnia Nova, al. Jerozolimskie 181, 02-222 Warszawa",
       "purpose": "Przegląd okresowy",
       "length_km": 6.2
     },
     {
       "date": "2026-11-24",
-      "route_from": "al. Jerozolimskie 181, 02-222 Warszawa",
-      "route_to": "ul. Złota 44/12, 00-120 Warszawa",
+      "route_from": "Drukarnia Nova, al. Jerozolimskie 181, 02-222 Warszawa",
+      "route_to": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
       "purpose": "Przegląd okresowy",
       "length_km": 6.0
     },
     {
       "date": "2026-11-27",
-      "route_from": "ul. Złota 44/12, 00-120 Warszawa",
-      "route_to": "ul. Piotrkowska 210, 90-361 Łódź",
+      "route_from": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
+      "route_to": "Zakład Mech-Pol, ul. Piotrkowska 210, 90-361 Łódź",
       "purpose": "Serwis urządzeń u klienta",
       "length_km": 136.0
     },
     {
       "date": "2026-11-27",
-      "route_from": "ul. Piotrkowska 210, 90-361 Łódź",
-      "route_to": "ul. Złota 44/12, 00-120 Warszawa",
+      "route_from": "Zakład Mech-Pol, ul. Piotrkowska 210, 90-361 Łódź",
+      "route_to": "Biuro, ul. Złota 44/12, 00-120 Warszawa",
       "purpose": "Serwis urządzeń u klienta",
       "length_km": 136.4
     }

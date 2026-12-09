@@ -4,7 +4,7 @@ import re
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from RoadReporter import PLACE_FIELDS, place_text
+from ewidencja_core import PLACE_FIELDS, place_text
 from SearchableSelect import clamp_to_desktop
 
 POSTAL_CODE = re.compile(r"(\d{2})-?(\d{3})")
@@ -109,7 +109,7 @@ class PlaceDialog(ModalDialog):
     nothing is lost; the user can then split it into the proper fields.
     """
 
-    HINTS = {"street": "np. ul. Złota, al. Jerozolimskie", "postal_code": "NN-NNN"}
+    HINTS = {"name": "np. Biuro, Hurtownia ABC", "street": "np. ul. Złota, al. Jerozolimskie", "postal_code": "NN-NNN"}
 
     def __init__(self, parent, place=None):
         super().__init__(parent, "Edytuj adres" if place else "Nowy adres")

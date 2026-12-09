@@ -1,4 +1,4 @@
-"""Run the Road Reporter test suite.
+"""Run the Ewidencja test suite.
 
 Usage (from the project folder, with the project's virtual environment):
     .road-reporter-venv\\Scripts\\python.exe tests\\run_tests.py            # all tests

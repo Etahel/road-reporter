@@ -1,10 +1,10 @@
 import json, shutil, subprocess, sys, time, traceback
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
-import RoadReporter as R
-import RoadReporterGUI as G
+import ewidencja_core as R
+import ewidencja_gui as G
 G.PROFILE_FILE = G.Path(__file__).parent / '_test_profile.json'
-import RoadReporter as _R; _R.PROFILE_FILE = G.PROFILE_FILE
+import ewidencja_core as _R; _R.PROFILE_FILE = G.PROFILE_FILE
 
 s = Path(sys.argv[2]) / "odo"
 shutil.rmtree(s, ignore_errors=True); s.mkdir()
@@ -70,7 +70,7 @@ check((s / "empty.pdf").exists(), "PDF with no trips builds")
 # 6. CLI
 tbl = s / "cli.json"
 R.save_table({"fields": {"start_odometer": ""}, "rows": rows}, tbl)
-p = subprocess.run([sys.executable, str(Path(sys.argv[1]) / "RoadReporter.py"), str(tbl), "-o", str(s / "cli.pdf")], capture_output=True, text=True)
+p = subprocess.run([sys.executable, str(Path(sys.argv[1]) / "ewidencja_core.py"), str(tbl), "-o", str(s / "cli.pdf")], capture_output=True, text=True)
 check(p.returncode == 1 and "Nie podano stanu licznika" in p.stderr and not (s / "cli.pdf").exists(), f"CLI without start odometer: clear error ({p.stderr.strip()[:60]}...)")
 
 # 7. GUI
